@@ -42,7 +42,7 @@ your-game/
 ```
 
 1. Download `GowCollectionNx2-EU.zip` from the [releases](https://github.com/Pyro1992/GowCollectionNx2-EU/releases) and extract it on your PC.
-2. **Windows:** start Docker Desktop, then drag `your-game` onto `make-game-files.bat`. **Linux:** run `./make-game-files.sh /path/to/your-game`.
+2. **Windows:** start Docker Desktop, then drag `your-game` onto `make-game-files.bat`. **Linux:** run `bash make-game-files.sh /path/to/your-game`.
 3. Wait for it to finish. The first run also prepares the tools and can take an hour or more. The result is in `dist/`.
 
 It stops at once if the programs are not exactly the supported ones.
