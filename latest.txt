@@ -1,0 +1,4 @@
+1.6
+en=European version: German and other languages, FSR, 1440p and 4K output.
+es=Versión europea: más idiomas, FSR y salida a 1440p y 4K.
+fr=Version européenne : plus de langues, FSR, sortie 1440p et 4K.

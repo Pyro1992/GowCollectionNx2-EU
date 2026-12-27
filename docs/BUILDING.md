@@ -1,6 +1,6 @@
 # Building
 
-Everything is built from source; there is no release to download.
+This is for building everything from source. To only play, use the release and `make-game-files` (see the [README](../README.md)).
 
 ## What you need
 
@@ -56,6 +56,6 @@ rules: something a person can really do, and nothing that takes a side in politi
 
 ## Before publishing anything
 
-`tools/clean_check.sh` fails if a game file, a key or a built program would be in the repository. The two `.nro` files hold nothing of
+`./build.sh your-game release` makes the zip for the Releases page in `dist-release/`, and stops if anything of the game is in it. `tools/clean_check.sh` fails if a game file, a key or a built program would be in the repository. The two `.nro` files hold nothing of
 the game. Never publish `work/`, `dist/`, `game.bin` or `shaders.pak`: they are your copy of the game.
 The `.nro` files do hold luisxl15's vitaRT; see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).

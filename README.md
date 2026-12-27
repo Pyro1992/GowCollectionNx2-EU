@@ -5,7 +5,7 @@ Play **God of War I and II** natively on a Switch 2 running kaiHEN, from your ow
 This is a fork of [Hope Goblin's port](https://github.com/Hope-Goblin/GowCollectionNx2), which is made for the American version. If you have the American version, use the original.
 
 > [!IMPORTANT]
-> There is **no download and no release** here, only the source. You build everything yourself from your own copy of the game. This repository holds no game files and no keys, and it does not explain how to decrypt a game.
+> The release holds the port's programs and a tool that makes the remaining files from **your own copy** of the game. It holds no game files and no keys, and nothing here explains how to decrypt a game.
 
 | ![God of War](docs/menu1.jpg) | ![God of War II](docs/menu2.jpg) |
 |---|---|
@@ -31,9 +31,9 @@ First test on a console: the game starts, recognises a PS Vita save and runs at 
 | Version | 1.00 |
 | Content ID | `EP9000-PCSF00438_00-GOWCEU060100SHIP` |
 
-## Building
+## Getting it ready
 
-You need Docker, some 25 GB of disk and your game, already decrypted, in a folder like this:
+You need [Docker](https://www.docker.com/products/docker-desktop/), some 25 GB of disk and your game, already decrypted, in a folder like this:
 
 ```
 your-game/
@@ -41,15 +41,13 @@ your-game/
   elf/              its programs as plain ELF files: gow1.elf gow2.elf libc.elf libfios2.elf
 ```
 
-Then, on Linux or in a WSL terminal on Windows:
+1. Download `GowCollectionNx2-EU.zip` from the [releases](https://github.com/Pyro1992/GowCollectionNx2-EU/releases) and extract it on your PC.
+2. **Windows:** start Docker Desktop, then drag `your-game` onto `make-game-files.bat`. **Linux:** run `./make-game-files.sh /path/to/your-game`.
+3. Wait for it to finish. The first run also prepares the tools and can take an hour or more. The result is in `dist/`.
 
-```
-git clone https://github.com/Pyro1992/GowCollectionNx2-EU
-cd GowCollectionNx2-EU
-./build.sh /path/to/your-game
-```
+It stops at once if the programs are not exactly the supported ones.
 
-The build stops at once if the programs are not exactly the supported ones. The details are in [docs/BUILDING.md](docs/BUILDING.md).
+To build the port's programs yourself as well, clone this repository and run `./build.sh /path/to/your-game`. The details are in [docs/BUILDING.md](docs/BUILDING.md).
 
 ## Installing
 
