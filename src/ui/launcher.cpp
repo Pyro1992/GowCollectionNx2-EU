@@ -1,6 +1,7 @@
 #include "launcher.h"
 #include "ui.h"
 #include "deeds.h"
+#include "de.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -21,9 +22,11 @@ int g_slab_w = 0;
 bool g_slab = false;
 uint64_t g_last = 0;
 int g_lang = 0, g_deed = 0;
+bool g_de = false; // German: looked up by the English line (de.h)
 constexpr int L = 150; // the left margin
 
-const char *tr(const char *en, const char *es, const char *fr) { return g_lang == 1 ? es : g_lang == 2 ? fr : en; }
+const char *tr(const char *en, const char *es, const char *fr) { return g_de ? de::line(en) : g_lang == 1 ? es : g_lang == 2 ? fr : en; }
+const char *in(const char *const t[3]) { return tr(t[0], t[1], t[2]); }
 
 // ---------------------------------------------------------------- options: lines of the game's own ini, the rest untouched
 std::vector<std::string> g_ini;
@@ -66,12 +69,20 @@ const std::vector<Option> &options() {
     static const std::vector<Option> o = {
         {"language", {"Language", "Idioma", "Langue"},
          {"The language of this screen and of the game's texts.", "El idioma de esta pantalla y de los textos del juego.", "La langue de cet écran et des textes du jeu."}, 0,
-         {{"", {"Same as the console", "Igual que la consola", "Comme la console"}}, {"en", {"English", "English", "English"}}, {"es", {"Español", "Español", "Español"}}, {"fr", {"Français", "Français", "Français"}}}},
+         {{"", {"Same as the console", "Igual que la consola", "Comme la console"}}, {"en", {"English", "English", "English"}}, {"es", {"Español", "Español", "Español"}}, {"fr", {"Français", "Français", "Français"}}, {"de", {"Deutsch", "Deutsch", "Deutsch"}}, {"it", {"Italiano", "Italiano", "Italiano"}}}},
         {"resolution", {"Resolution", "Resolución", "Résolution"},
          {"Auto keeps the pace steady: it moves between 720 and 1440 lines as the scene gets heavier or lighter.",
           "Auto mantiene el ritmo: se mueve entre 720 y 1440 líneas según lo pesada que sea la escena.",
           "Auto garde un rythme stable : entre 720 et 1440 lignes selon le poids de la scène."}, 0,
          {{"1", {"Auto", "Auto", "Auto"}}, {"2", {"1080p", "1080p", "1080p"}}, {"3", {"1440p", "1440p", "1440p"}}, {"4", {"4K", "4K", "4K"}}}},
+        {"output", {"TV output", "Salida al televisor", "Sortie TV"},
+         {"What the television receives while docked. 4K is experimental: if the picture stutters, go back to 1080p. The console's own screen always gets 1080p.",
+          "Lo que recibe el televisor en el dock. 4K es experimental: si va a tirones, vuelve a 1080p. La pantalla de la consola siempre recibe 1080p.",
+          "Ce que reçoit le téléviseur sur la station. La 4K est expérimentale : si l'image saccade, reviens à 1080p. L'écran de la console reçoit toujours 1080p."}, 0,
+         {{"1080", {"1080p", "1080p", "1080p"}}, {"1440", {"1440p", "1440p", "1440p"}}, {"2160", {"4K (test)", "4K (prueba)", "4K (essai)"}}}},
+        {"fsr", {"FSR upscaling", "Escalado FSR", "Mise à l'échelle FSR"},
+         {"AMD FSR 1.0: a sharper picture whenever the game draws fewer lines than the screen has.", "AMD FSR 1.0: imagen más nítida cuando el juego dibuja menos líneas que la pantalla.",
+          "AMD FSR 1.0 : une image plus nette quand le jeu calcule moins de lignes que l'écran."}, 1, {off, on}},
         {"fps", {"Frame rate", "Cuadros por segundo", "Images par seconde"},
          {"60 is the smoothest. 30 leaves the console more room at high resolutions.", "60 es lo más fluido. 30 le deja más margen a la consola en resoluciones altas.",
           "60 est le plus fluide. 30 laisse plus de marge à la console en haute résolution."}, 0,
@@ -84,10 +95,6 @@ const std::vector<Option> &options() {
          {"A small bar over each enemy. The original game has none.", "Una barra pequeña sobre cada enemigo. El juego original no la tiene.", "Une petite barre au-dessus de chaque ennemi. Le jeu d'origine n'en a pas."}, 0, {off, on}},
         {"auto_qte", {"Automatic finishers", "Remates automáticos", "Coups de grâce automatiques"},
          {"The button sequences of the finishing moves press themselves.", "Las secuencias de botones de los remates se hacen solas.", "Les séquences de touches des coups de grâce se font toutes seules."}, 0, {off, on}},
-        {"update_check", {"Look for new versions", "Buscar versiones nuevas", "Chercher les mises à jour"},
-         {"Asks GitHub at each start if there is a newer version of this port. It only tells you: nothing is downloaded.",
-          "Pregunta a GitHub en cada inicio si hay una versión más nueva de este port. Solo te avisa: no descarga nada.",
-          "Demande à GitHub à chaque démarrage s'il existe une version plus récente. Il prévient seulement : rien n'est téléchargé."}, 0, {off, on}},
         {"fps_counter", {"FPS counter", "Contador de FPS", "Compteur de FPS"},
          {"Shows the frame rate in a corner of the game.", "Muestra los cuadros por segundo en una esquina del juego.", "Affiche les images par seconde dans un coin du jeu."}, 0, {off, on}},
     };
@@ -107,7 +114,9 @@ int option_at(const Option &o) {
 }
 void language_now() {
     const std::string v = ini_get("language", "");
-    g_lang = v == "es" ? 1 : v == "fr" ? 2 : v == "en" ? 0 : g_s.console_language;
+    const int c = g_s.console_language; // 3: German
+    g_de = v == "de" || (v.empty() && c == 3);
+    g_lang = v == "es" ? 1 : v == "fr" ? 2 : v.empty() && c < 3 ? c : 0;
 }
 
 // ---------------------------------------------------------------- the messages
@@ -190,18 +199,18 @@ void paint_main() {
     // the message
     const int cw = 640, cx = W - L - cw, tx = cx + 40, tw = cw - 80;
     int lines = 0; // measured first: the card grows upward
-    { Page *m = new Page; lines = (m->wrap(Body, 33, 0, 0, tw, 43, kText, deeds::kDeed[g_deed][g_lang])) / 43; delete m; }
+    { Page *m = new Page; lines = (m->wrap(Body, 33, 0, 0, tw, 43, kText, in(deeds::kDeed[g_deed]))) / 43; delete m; }
     const int ch = 108 + lines * 43, cy = H - 172 - ch;
     p.card(cx, cy, cw, ch, g_t->line);
-    p.text(Head, 28, tx, cy + 56, g_t->light, deeds::kLead[g_lang]);
-    p.wrap(Body, 33, tx, cy + 106, tw, 43, kText, deeds::kDeed[g_deed][g_lang]);
+    p.text(Head, 28, tx, cy + 56, g_t->light, in(deeds::kLead));
+    p.wrap(Body, 33, tx, cy + 106, tw, 43, kText, in(deeds::kDeed[g_deed]));
     footer({{"A", tr("Select", "Elegir", "Choisir")}, {"Y", tr("Another idea", "Otra idea", "Une autre idée")}, {"+", tr("Exit", "Salir", "Quitter")}});
 }
 void paint_options() {
     Page &p = *g_page;
     int y = heading(tr("Options", "Opciones", "Options"));
     const auto &o = options();
-    for (int i = 0; i <= (int)o.size(); i++, y += 64) {
+    for (int i = 0; i <= (int)o.size(); i++, y += 58) {
         const bool sel = i == g_opt;
         if (sel) slab_at(L - 32, y, 1060);
         if (i == (int)o.size()) {
@@ -209,8 +218,8 @@ void paint_options() {
             break;
         }
         const int at = option_at(o[i]);
-        p.text(Strong, 33, L, y + 46, sel ? rgb(255, 246, 226) : kSoft, o[i].name[g_lang]);
-        const char *v = o[i].is[at].name[g_lang];
+        p.text(Strong, 33, L, y + 46, sel ? rgb(255, 246, 226) : kSoft, in(o[i].name));
+        const char *v = in(o[i].is[at].name);
         constexpr int mid = L + 780;
         p.text(Body, 33, mid - width(Body, 33, v) / 2, y + 46, sel ? kText : kSoft, v);
         if (sel) {
@@ -219,7 +228,7 @@ void paint_options() {
         }
     }
     y = H - 196;
-    p.wrap(Body, 29, L, y, 1000, 38, kSoft, g_opt < (int)o.size() ? (std::strcmp(o[g_opt].key, "update_check") || !g_news ? std::string(o[g_opt].help[g_lang])
+    p.wrap(Body, 29, L, y, 1000, 38, kSoft, g_opt < (int)o.size() ? (std::strcmp(o[g_opt].key, "update_check") || !g_news ? std::string(in(o[g_opt].help))
             : g_news == 1 ? tr("Looking...", "Buscando...", "Recherche...") : g_news == 2 ? tr("You have the newest version.", "Tienes la versión más nueva.", "Tu as la version la plus récente.")
             : g_news == 3 ? std::string(tr("There is a newer version: ", "Hay una versión más nueva: ", "Il existe une version plus récente : ")) + g_new
             : tr("GitHub did not answer. It will try again at the next start.", "GitHub no respondió. Lo intentará de nuevo en el próximo inicio.", "GitHub n'a pas répondu. Nouvel essai au prochain démarrage."))
@@ -242,7 +251,7 @@ void paint_controls() {
         {"+", {"Pause: weapons, saves and the game's own options", "Pausa: armas, partidas y las opciones del juego", "Pause : armes, sauvegardes et options du jeu"}},
     };
     y += 28;
-    for (auto &e : r) p.button(L, y + 12, e.b, ""), p.text(Body, 33, L + 200, y + 12, kText, e.t[g_lang]), y += 60;
+    for (auto &e : r) p.button(L, y + 12, e.b, ""), p.text(Body, 33, L + 200, y + 12, kText, in(e.t)), y += 60;
     p.wrap(Body, 29, L, y + 26, 1000, 38, kSoft,
            tr("These are the usual controls. Everything else, such as magic and chests, is shown on screen with the Switch's own button pictures, and the full list is in the game's own menus.",
               "Estos son los controles de siempre. Lo demás, como la magia y los cofres, aparece en pantalla con los botones de la Switch, y la lista completa está en los menús del juego.",
@@ -255,7 +264,8 @@ void paint_credits() {
     g_slab = false;
     p.text(Body, 31, L, y, kSoft, tr("Nintendo Switch 2 port", "Port para Nintendo Switch 2", "Portage Nintendo Switch 2"));
     p.metal(Head, 58, L - 2, y + 64, g_t->metal_top, g_t->metal_bottom, "Hope Goblin");
-    y += 130;
+    p.text(Body, 29, L, y + 108, kSoft, tr("European version, German, FSR and TV output: Pyro1992", "Versión europea, alemán, FSR y salida al televisor: Pyro1992", "Version européenne, allemand, FSR et sortie TV : Pyro1992"));
+    y += 164;
     p.text(Head, 27, L, y, g_t->light, tr("Standing on the work of", "Sobre el trabajo de", "Grâce au travail de")), y += 46;
     const struct { const char *who; const char *t[3]; } r[] = {
         {"Guto Recomp", {"the Nintendo Switch port and its renderer", "el port para Nintendo Switch y su renderizador", "le portage Nintendo Switch et son moteur de rendu"}},
@@ -265,8 +275,8 @@ void paint_credits() {
         {"Alex Barney, Sean Barrett", {"LibAtrac9; stb", "LibAtrac9; stb", "LibAtrac9 ; stb"}},
         {"Natanael Gama, Juan Pablo del Peral", {"the Cinzel and Alegreya Sans letters", "las letras Cinzel y Alegreya Sans", "les polices Cinzel et Alegreya Sans"}},
     };
-    for (auto &e : r) { const int x = p.text(Strong, 30, L, y, kText, e.who); p.text(Body, 29, x + 18, y, kSoft, e.t[g_lang]), y += 45; }
-    p.wrap(Body, 26, L, y + 34, 1040, 35, kSoft,
+    for (auto &e : r) { const int x = p.text(Strong, 30, L, y, kText, e.who); p.text(Body, 29, x + 18, y, kSoft, in(e.t)), y += 45; }
+    p.wrap(Body, 26, L, y + 14, 1040, 35, kSoft,
            tr("God of War was made by Santa Monica Studio and the HD Collection by Bluepoint Games and Sanzaru Games; the names belong to Sony Interactive Entertainment. This is a fan project with no ties to them. It asks for no money and holds nothing of the game: that comes from your own copy.",
               "God of War es obra de Santa Monica Studio y la HD Collection de Bluepoint Games y Sanzaru Games; los nombres pertenecen a Sony Interactive Entertainment. Este es un proyecto de fans sin relación con ellos. No pide dinero ni contiene nada del juego: eso sale de tu propia copia.",
               "God of War est l'œuvre de Santa Monica Studio, et la HD Collection celle de Bluepoint Games et Sanzaru Games ; les noms appartiennent à Sony Interactive Entertainment. Ceci est un projet de fans sans lien avec eux. Il ne demande pas d'argent et ne contient rien du jeu : cela vient de ta propre copie."));

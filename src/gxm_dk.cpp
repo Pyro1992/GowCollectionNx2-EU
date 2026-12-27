@@ -36,6 +36,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+namespace nxp { bool output_fallback(); } // nx_main.cpp
 namespace vt {
 std::string data_path();
 void spawn_detached(std::function<void()> fn, const char *name); // nx_platform.cpp
@@ -768,8 +769,8 @@ uint32_t g_cull = getenv("CULL") ? atoi(getenv("CULL")) : 0;
 bool g_picdiag = false, g_zcull = false; // dk_picdiag=1, dk_zcull=1
 uint32_t g_comp = DkImageFlags_HwCompression;
 uint32_t g_res = 0; // Resolution option (1 Auto)
-constexpr float kAutoH[] = {1440, 1296, 1152, 1080, 972, 900, 810, 720}; // picture heights Auto chooses from
-constexpr uint32_t kAutoN = sizeof kAutoH / sizeof kAutoH[0], kAutoStart = 3;
+constexpr float kAutoH[] = {2160, 1800, 1440, 1296, 1152, 1080, 972, 900, 810, 720}; // picture heights Auto chooses from
+constexpr uint32_t kAutoN = sizeof kAutoH / sizeof kAutoH[0], kAutoStart = 5;
 bool g_auto_reset = false;
 uint32_t g_auto = kAutoStart, g_auto_skip = 0; // current one; GPU times to ignore after a change (older pictures)
 bool g_height_fixed = false;                         // dk_height= in the options file
@@ -902,7 +903,7 @@ void blit_color(Img &src, Img &dst) {
 // the plain copy. Shaders in dksl/.
 DkShader *g_fxaa_fs = nullptr, *g_easu_fs = nullptr, *g_post_fs = nullptr, *g_nv12_fs = nullptr, *g_scale_fs = nullptr;
 // values in the order of kGfx* (gxm_api.inc); brightness and saturation 4 = neutral
-std::atomic<uint32_t> g_gfx[kGfxCount] = {0, 0, 0, 1, 4, 4, 0, 0};
+std::atomic<uint32_t> g_gfx[kGfxCount] = {0, 1, 0, 1, 4, 4, 0, 0};
 Img g_aa, g_easu; // output of FXAA (the source's size) and of EASU (the size on the screen)
 // FSR diagnostics: when turned on, reads the source, EASU's output and the screen of one picture and logs them
 std::atomic<int> g_fsr_diag{0};
@@ -1119,6 +1120,7 @@ DkMemBlock g_swap_mem = nullptr;
 DkImage g_swap_img[kSwapImages];
 DkSwapchain g_swap = nullptr;
 uint32_t g_sw = 1280, g_sh = 720;
+uint32_t auto_top() { return g_sh >= 2160 ? 0 : 2; } // more than 1440 lines only when the screen really gets 4K
 bool g_vsync = true, g_vsync_dirty = false;
 
 void destroy_swapchain() {
@@ -1143,7 +1145,10 @@ bool create_swapchain() {
     const uint32_t align = dkImageLayoutGetAlignment(&lay);
     const uint32_t sz = ((uint32_t)dkImageLayoutGetSize(&lay) + align - 1) & ~(align - 1);
     g_swap_mem = mem_block(sz * kSwapImages, DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image);
-    if (!g_swap_mem) return fail("no memory for the swapchain");
+    if (!g_swap_mem) {
+        if (g_sh > 1080 && nxp::output_fallback()) return create_swapchain(); // no room for the large one: Full HD
+        return fail("no memory for the swapchain");
+    }
     const DkImage *ptrs[kSwapImages];
     for (uint32_t i = 0; i < kSwapImages; i++) {
         dkImageInitialize(&g_swap_img[i], &lay, g_swap_mem, i * sz);
@@ -1153,7 +1158,7 @@ bool create_swapchain() {
     dkSwapchainMakerDefaults(&sm, g_dev, win::hwnd(), ptrs, kSwapImages);
     g_swap = dkSwapchainCreate(&sm);
     if (!g_swap) return fail("dkSwapchainCreate failed");
-    dkSwapchainSetSwapInterval(g_swap, g_vsync ? 1 : 0);
+    dkSwapchainSetSwapInterval(g_swap, g_vsync ? 1 : 0), g_interval_set = 0;
     vt::logf("dk: swapchain %ux%u", g_sw, g_sh);
     return true;
 }
@@ -1275,6 +1280,8 @@ bool init(bool validation, bool window) {
             if (std::sscanf(l, "dk_compress=%u", &v) == 1) g_comp = v ? DkImageFlags_HwCompression : 0;
             if (std::sscanf(l, "dk_height=%u", &v) == 1 && v >= 272 && v <= 2160) g_scale = v / 408.f, g_height_fixed = true; // internal picture height
             if (std::sscanf(l, "dk_aa=%u", &v) == 1) g_gfx[kGfxAA] = v != 0;
+            if (std::sscanf(l, "fsr=%u", &v) == 1) g_gfx[kGfxUpscale] = v != 0;
+            if (std::sscanf(l, "sharpness=%u", &v) == 1) g_gfx[kGfxSharp] = v > 10 ? 10 : v;
         }
         std::fclose(f);
     }
@@ -1827,6 +1834,7 @@ void auto_resolution() {
         if (lines++ < 200) vt::logf("Auto resolution: %.0f -> %.0f lines (GPU %.1f ms of %.1f)", kAutoH[g_auto], kAutoH[to], from_ms, budget);
         g_auto = to, g_auto_skip = 3, n = 0;
     };
+    if (g_auto < auto_top()) return go(auto_top(), ms); // back from 4K output (undocked)
     if (static const char *cyc = getenv("RESCYCLE"); cyc) { // test: another size every so many pictures
         if (g_frame_no % atoi(cyc) == 0) go((g_auto + 3) % kAutoN, ms);
         return;
@@ -1838,7 +1846,7 @@ void auto_resolution() {
         // a step up that did not last: the next one waits longer (up to 30 s)
         calm_need = g_frame_no - last_up < 600 ? std::min(calm_need * 2, 1800u) : 120;
         go(to, t);
-    } else if (g_auto && n >= calm_need) {
+    } else if (g_auto > auto_top() && n >= calm_need) {
         double worst[4] = {}; // the fourth slowest of the last 120: single hiccups do not count
         for (double v : hist)
             for (int k = 0; k < 4; k++) if (v > worst[k]) std::swap(v, worst[k]);

@@ -9,6 +9,7 @@ downloaded by whoever builds it and keeps its own terms.
 |---|---|---|
 | `src/gxm_dk.cpp` | [gerisson1996/gow-collection-nx](https://github.com/gerisson1996/gow-collection-nx), by Guto Recomp, reworked | MIT |
 | `shaders/gxp_vt.c`, the added lines of `patches/vitarecomp.patch` | [soyjxck/vitarecomp](https://github.com/soyjxck/vitarecomp), by sp00nznet, reworked | MIT |
+| `src/dksl/easu.frag` | [FidelityFX Super Resolution 1.0](https://github.com/GPUOpen-Effects/FidelityFX-FSR), Copyright (c) 2021 Advanced Micro Devices, Inc., rewritten in GLSL | MIT |
 | `src/third_party/stb_truetype.h` | [nothings/stb](https://github.com/nothings/stb), by Sean Barrett | public domain / MIT |
 | `src/ui/fonts/Cinzel-*.ttf` | Cinzel, by Natanael Gama | SIL OFL 1.1 (`Cinzel-OFL.txt`) |
 | `src/ui/fonts/AlegreyaSans-*.ttf` | Alegreya Sans, by Juan Pablo del Peral | SIL OFL 1.1 (`AlegreyaSans-OFL.txt`) |

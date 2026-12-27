@@ -6,10 +6,10 @@ export ARCH="-mcpu=cortex-a78c+crypto -mtp=soft -ftls-model=local-exec -fPIE -ff
 # the renderer's own shaders
 D=$W/dksl; mkdir -p "$D"
 { echo '#pragma once'
-  for f in blit.vert blit.frag fxaa.frag post.frag scale.frag; do
+  for f in blit.vert blit.frag fxaa.frag post.frag scale.frag easu.frag; do
       "$UAM2" -s "${f#*.}" -o "$D/$f.dksh" "$PORT/src/dksl/$f" || die "$f does not compile"
       echo "alignas(256) static const unsigned char k_$(echo "$f" | sed 's/\.vert/_vs/;s/\.frag/_fs/')[] = {"; python3 -c "print(*open('$D/$f.dksh','rb').read(), sep=',')"; echo '};'
-  done; echo 'static const unsigned char k_easu_fs[1] = {0};'; } > "$D/new.h"
+  done; } > "$D/new.h"
 cmp -s "$D/new.h" "$D/dk_shaders.h" || cp "$D/new.h" "$D/dk_shaders.h"
 sed "s|%:getenv(DEVKITPRO /libounce/switch.ld)|$DEVKITPRO/libounce/switch.ld|" "$DEVKITPRO/libounce/switch.specs" > "$W/switch.specs"
 one() { # compiler, source, object, flags...: only when something is newer
@@ -31,7 +31,7 @@ for n in 1 2; do
         -L"$DEVKITPRO/libounce/lib" "$O"/rt/*.o "$DEVKITPRO/portlibs/switch2/lib/kaihen-jit.o" "$DRAKO3D/lib/libdrako3d.a" -lnx -lm -o "$E"
     bash "$W/src/checks/check-elf.sh" "$E"; bash "$W/src/checks/svc-audit.sh" "$E"
     tool() { command -v "$1" || find "$DEVKITPRO/tools" -name "$1" | head -1; }
-    "$(tool nacptool)" --create "God of War $([ $n = 2 ] && echo II || echo I)" "Hope Goblin" "$VERSION" "$W/gow$n.nacp"
+    "$(tool nacptool)" --create "God of War $([ $n = 2 ] && echo II || echo I)" "Pyro1992" "$VERSION" "$W/gow$n.nacp"
     "${PRE}strip" -o "$W/gow$n.strip.elf" "$E"
     "$(tool elf2nro)" "$W/gow$n.strip.elf" "$W/GodOfWar$n.nro" --nacp="$W/gow$n.nacp" --icon="$PORT/src/ui/art/icon$n.jpg"
 done

@@ -4,7 +4,7 @@
 say "Menu and button pictures"
 mkdir -p "$W/menu"
 for n in 1 2; do
-    p=gow${n}_psp2_SCEA.psarc
-    [ -s "$W/menu/$p.vtpatch" ] || (cd "$W/menu" && python3 "$MENU/tools/gow_menu_mod.py" "$GAME/PCSA00126/exec/$p" "$W/menu/$p.vtpatch" | tail -1)
-    [ -s "$W/menu/texpack_switch/gow$n/font_switch.png" ] || python3 "$PORT/tools/switch_icons.py" "$MENU/tools" gow$n "$GAME/PCSA00126/exec/$p" "$W/menu"
+    p=gow${n}_psp2_SCEE.psarc
+    [ -s "$W/menu/$p.vtpatch" ] || (cd "$W/menu" && python3 "$MENU/tools/gow_menu_mod.py" "$GAME/PCSF00438/exec/$p" "$W/menu/$p.vtpatch" | tail -1)
+    [ -s "$W/menu/texpack_switch/gow$n/font_switch.png" ] || python3 "$PORT/tools/switch_icons.py" "$MENU/tools" gow$n "$GAME/PCSF00438/exec/$p" "$W/menu"
 done

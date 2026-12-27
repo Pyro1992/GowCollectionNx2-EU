@@ -1,4 +1,4 @@
-# The tools, in two images (build.sh and make-game-files make the one they need, the first time):
+# The tools, in two images (build.sh makes the one it needs, the first time):
 #   maker  turns a player's own copy of the game into the files the port reads: about half an hour to make
 #   full   also builds the port itself, with the Switch 2 (kaiHEN) toolchain: about an hour
 # Nothing from the game is in them. Pinned to the revisions this port was compiled with (2026-12-22).

@@ -20,7 +20,7 @@ struct Setup {
     int game = 1;              // 1 or 2
     std::string options;       // data/vitart_options.ini
     std::string seen;          // which messages were shown (a small file)
-    int console_language = 0;  // 0 English, 1 Spanish, 2 French
+    int console_language = 0;  // 0 English, 1 Spanish, 2 French, 3 German
     std::string version;
 };
 bool open(Host &h, const Setup &s);

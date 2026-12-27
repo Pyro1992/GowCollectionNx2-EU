@@ -1,4 +1,0 @@
-1.6
-en=The games start and close cleanly.
-es=Los juegos se abren y se cierran sin errores.
-fr=Les jeux se lancent et se ferment sans erreur.

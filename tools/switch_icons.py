@@ -15,7 +15,7 @@ import kbm_atlas as K  # noqa: E402  (where each button sits in the font)
 import psarc_gxp as P  # noqa: E402
 
 SCALE = 8
-AT = {'gow1': 0x29522E, 'gow2': 0x24E54E}  # the font in wad/r_perma.wad_psp2: 256 x 256, BC3, in the Vita's Z order
+AT = {'gow1': (b'wad/r_permg.wad_psp2', 0x29522E), 'gow2': (b'wad/r_plocg.wad_psp2', 0x51E)}  # the font: 256 x 256, BC3, in the Vita's Z order
 BUTTON = {'CROSS': 'B', 'CIRCLE': 'A', 'SQUARE': 'Y', 'TRIANGLE': 'X', 'L1': 'L', 'R1': 'R', 'L2': 'ZL', 'R2': 'ZR', 'START': '+', 'SELECT': '-'}
 
 
@@ -23,7 +23,7 @@ def font(psarc, game):
     with open(psarc, 'rb') as f:
         ents, zs, block = P.entries(f)
         names = P.read_file(f, ents[0], zs, block).split(b'\n')
-        d = P.read_file(f, ents[names.index(b'wad/r_perma.wad_psp2') + 1], zs, block)[AT[game]:][:65536]
+        d = P.read_file(f, ents[names.index(AT[game][0]) + 1], zs, block)[AT[game][1]:][:65536]
     if '%016x' % P.fnv1a64(b'\0\1\0\0\0\1\0\0' + d[:4096]) != K.FONT_KEY.lower():
         sys.exit('switch_icons: the font is not where it should be (another version of the game?)')
     b = np.frombuffer(d, np.uint8).reshape(-1, 16)

@@ -1,8 +1,24 @@
 diff --git a/games/gow/game_options.cpp b/games/gow/game_options.cpp
-index 5bfbee6..5c1ccb3 100644
+index 5bfbee6..c0f3c29 100644
 --- a/games/gow/game_options.cpp
 +++ b/games/gow/game_options.cpp
-@@ -77,7 +77,11 @@ constexpr OptProfile kOptGow2{0x812cb1b8, 0x8122e050, 0x3e0, 0x811f5510, 0x8121e
+@@ -62,7 +62,7 @@ void kbm_icons_start();
+ 
+ namespace {
+ 
+-constexpr uint32_t kNameWide = 0x811f036c;    // "WideScreen" (confere que o módulo é o gow1)
++constexpr uint32_t kNameWide = 0x811f022c;    // "WideScreen" (confere que o módulo é o gow1)
+ // Canal com o menu, por jogo: objeto de opções (ponteiro global e vtable + 8), campo da palavra de estado e
+ // a chamada de strncmp do tratador de FSCommand com o endereço de "FSCommand:".
+ //   GoW1: PS2_Cheat (+0x2bc, só leitura para os scripts, registrada em sub_81014640).
+@@ -72,12 +72,16 @@ constexpr uint32_t kNameWide = 0x811f036c;    // "WideScreen" (confere que o mó
+ struct OptProfile {
+     uint32_t optr, vtbl, field, strncmp_stub, fs_prefix;
+ };
+-constexpr OptProfile kOptGow1{0x812a681c, 0x8120c534, 0x2bc, 0x811d1a70, 0x811fbdf4};
+-constexpr OptProfile kOptGow2{0x812cb1b8, 0x8122e050, 0x3e0, 0x811f5510, 0x8121e8d0};
++constexpr OptProfile kOptGow1{0x812a681c, 0x8120c434, 0x2bc, 0x811d1914, 0x811fbcfc};
++constexpr OptProfile kOptGow2{0x812cb1b8, 0x8122e190, 0x3e0, 0x811f5648, 0x8121ea10};
  const OptProfile *opt_profile();
  struct Options {
      bool tex = true, audio = true, counter = false, borderless = false;
@@ -26,10 +42,28 @@ index 5bfbee6..5c1ccb3 100644
      uint32_t aspecto = 1; // proporção da tela: 1 Auto (a do monitor), 2 16:9, 3 16:10, 4 21:9, 5 32:9, 6 4:3 (+ celular, 7..11)
  };
  // proporção de cada escolha (1 = Auto, pela tela); nomes do ini na mesma ordem. 1..6 são as do menu do jogo (o mod do
+@@ -236,7 +244,7 @@ const OptProfile *opt_profile() { return is_gow1() ? &kOptGow1 : is_gow2() ? &kO
+ bool is_gow2() {
+     static int ok = -1;
+     if (ok < 0) {
+-        constexpr uint32_t kNameWide2 = 0x81214970; // "WideScreen" no gow2 (0x214a70 no ELF)
++        constexpr uint32_t kNameWide2 = 0x81214ab0; // "WideScreen" no gow2 (0x214a70 no ELF)
+         MEMORY_BASIC_INFORMATION mi{};
+         if (!VirtualQuery(mem_base() + kNameWide2, &mi, sizeof mi) || mi.State != MEM_COMMIT) return (ok = 0) == 1;
+         char name[11] = {};
 diff --git a/games/gow/kbm_icons.cpp b/games/gow/kbm_icons.cpp
-index 484c527..d1d9ef0 100644
+index 484c527..9b686ca 100644
 --- a/games/gow/kbm_icons.cpp
 +++ b/games/gow/kbm_icons.cpp
+@@ -47,7 +47,7 @@ std::vector<uint8_t> unhex(const std::string &h) {
+ 
+ std::vector<FlpTable> load_tables(int game) {
+     std::vector<FlpTable> out;
+-    const std::string psarc = game == 1 ? "gow1_psp2_SCEA.psarc" : "gow2_psp2_SCEA.psarc";
++    const std::string psarc = game == 1 ? "gow1_psp2_SCEE.psarc" : "gow2_psp2_SCEE.psarc";
+     std::ifstream f(mods_dir_for(psarc) + "/" + psarc + ".kbm.tsv");
+     std::string line;
+     while (std::getline(f, line)) {
 @@ -164,7 +164,7 @@ void worker() {
  // liga a thread logo no começo do jogo
  void kbm_icons_start() {
@@ -1820,7 +1854,7 @@ index 3133194..aac8405 100644
  }
  
 diff --git a/runtime/vitart/hle_sys.cpp b/runtime/vitart/hle_sys.cpp
-index 3ccad5b..66ffe21 100644
+index 3ccad5b..0fe2f5e 100644
 --- a/runtime/vitart/hle_sys.cpp
 +++ b/runtime/vitart/hle_sys.cpp
 @@ -2,6 +2,11 @@
@@ -1907,6 +1941,15 @@ index 3ccad5b..66ffe21 100644
  }
  
  VT_HLE(sceNpTrophyCreateContext) {
+@@ -934,7 +958,7 @@ static uint32_t idioma_do_sistema() {
+     static const uint32_t v = [] {
+         if (const char *e = getenv("VITART_SYS_LANG")) return (uint32_t)std::atoi(e);
+         const std::string code = ini_language();
+-        const uint32_t r = code == "fr" ? 2u : code == "es" ? 3u : 1u;
++        const uint32_t r = code == "fr" ? 2u : code == "es" ? 3u : code == "de" ? 4u : code == "it" ? 5u : code == "ru" ? 8u : 18u;
+         if (r != 1) logf("vitart: idioma do sistema %u (%s oficial do jogo)", r, r == 2 ? "francês" : "espanhol");
+         return r;
+     }();
 @@ -978,56 +1002,102 @@ VT_HLE(sceAppUtilSaveDataDataRemove) {
      }
      ret(ctx, SCE_OK);

@@ -23,7 +23,7 @@ index e78dffe..e9d63a5 100644
      },
      'it': {
 diff --git a/tools/gow_menu_mod.py b/tools/gow_menu_mod.py
-index e11b069..1a3eb78 100644
+index e11b069..d1ff3bb 100644
 --- a/tools/gow_menu_mod.py
 +++ b/tools/gow_menu_mod.py
 @@ -37,11 +37,11 @@ import psarc_gxp as P  # noqa: E402
@@ -150,11 +150,30 @@ index e11b069..1a3eb78 100644
      if CFG['dyn_label']:  # GoW2: o rótulo da linha é um texto dinâmico (variável de texto traduzido)
          sfx_label_dyn = f.dyns[obj(f, struct.unpack_from('<H', sfx.anims[0][1][0], 2)[0], 5)]
      else:
-@@ -1099,8 +1109,12 @@ def main():
+@@ -1043,10 +1053,17 @@ LOCALIZED = {
+ }
+ 
+ 
++# the European game: every language, English included, has a package of its own
++LOCALIZED_EU = {
++    'gow1': {'pause': [('r_perm' + s.lower(), s) for s in 'UGFIS'], 'shell': [('r_shell' + s.lower(), s) for s in 'UGFIS']},
++    'gow2': {'pause': [('r_ploc' + s.lower(), s) for s in 'UGFIS'], 'shell': [('r_shell' + s.lower(), s) for s in 'UGFIS']},
++}
++
++
+ def localized(names, kind, base):
+     """(nome no manifesto, nome do registro) do menu em cada idioma, nas versões normal e do PS TV."""
+     out = []
+-    for f, suf in LOCALIZED[GAME][kind]:
++    for f, suf in (LOCALIZED_EU if 'wad/r_shellg.wad_psp2' in names else LOCALIZED)[GAME][kind]:
+         rn = base if not suf else (base[:-1] if base.endswith(b'A') else base) + suf.encode()
+         for name in ('wad/%s.wad_psp2' % f, 'wad/_VitaTV/%s.wad_psp2' % f):
+             if name in names:
+@@ -1099,8 +1116,12 @@ def main():
          # o menu de pausa em cada idioma do jogo: o inglês e as versões oficiais em francês e espanhol (o jogo
          # carrega essas quando o idioma do sistema é o francês ou o espanhol; runtime/vitart/hle_sys.cpp)
          for name, rn in localized(names, 'pause', rname):
-+            configure(game, (), {'s': 'es', 'f': 'fr'}.get(rn.decode()[-1:].lower() if rn != rname else '', ''))
++            configure(game, (), {'s': 'es', 'f': 'fr', 'g': 'de', 'i': 'it'}.get(rn.decode()[-1:].lower() if rn != rname else '', ''))
 +            print(name, rn, LANG or 'en')
              w = WAD_OVERRIDE.get(name) or P.read_file(fh, ents[names.index(name) + 1], zs, block)
              new_flp = mod_flp(rotular(wad_get(w, rn, rtag), rn) if rn == rname and '_VitaTV' in name else wad_get(w, rn, rtag))
@@ -163,7 +182,7 @@ index e11b069..1a3eb78 100644
              files[name] = wad_replace(w, rn, new_flp, rtag)
              if LAST_KBM:
                  kbm.append((name, new_flp, LAST_KBM))
-@@ -1114,8 +1128,8 @@ def main():
+@@ -1114,8 +1135,8 @@ def main():
              f = flp.FLP(rotular(wad_get(w, sn, stag), sn) if sn == sname and '_VitaTV' in name else wad_get(w, sn, stag))
              swaps = kbm_flp.add_kbm_icons(f, GAME, LO)
              new_flp = f.write()
@@ -173,7 +192,7 @@ index e11b069..1a3eb78 100644
      for name, body in WAD_OVERRIDE.items():
          if name in names and name not in files:
              files[name] = body
-@@ -1128,7 +1142,16 @@ def main():
+@@ -1128,7 +1149,16 @@ def main():
      if out == '-':
          return
      build_patch(psarc, files, out)

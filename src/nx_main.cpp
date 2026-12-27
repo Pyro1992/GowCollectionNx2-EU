@@ -48,15 +48,19 @@ using ::Thread;
 static std::atomic<bool> g_exit{false}, g_done{false};
 static const std::string g_root = "/switch/gow-nx-sw2";
 const std::string &root() { return g_root; }
+// Lines the television gets while docked (output= in the options file: 1080, 1440 or 2160); the console's own screen has 1080.
+static std::atomic<int> g_out_docked{1080}, g_out_now{0};
+static int output_height() { return appletGetOperationMode() == AppletOperationMode_Console ? g_out_docked.load() : 1080; }
+bool output_fallback() { return g_out_docked.exchange(1080) != 1080; }
 static std::string game_dir() { return g_root + (GOW == 2 ? "/gow2" : "/gow1"); }
-// Where the player puts the game: the unpacked folder (PCSA00126, or any other name), or what is in it. Before 1.5 it was in
-// g_root/game, which still works. The folder is made here, so that it is there to paste into.
-static const std::string g_paste = "/gow-game";
+// Where the player puts the game: the unpacked folder (PCSF00438, or any other name), or what is in it. /gow-game in the root
+// of the card still works. The folder is made here, so that it is there to paste into.
+static const std::string g_paste = g_root + "/game";
 static std::string find_app(const std::string &name) {
-    const std::string mark = "/exec/" + name + "_psp2_SCEA.psarc";
+    const std::string mark = "/exec/" + name + "_psp2_SCEE.psarc";
     auto holds = [&](const std::string &d) { struct stat st; return stat((d + mark).c_str(), &st) == 0; };
     mkdir(g_paste.c_str(), 0777);
-    const std::string usual = g_paste + "/PCSA00126", before = g_root + "/game/PCSA00126";
+    const std::string usual = g_paste + "/PCSF00438", before = "/gow-game/PCSF00438";
     for (const std::string &d : {usual, g_paste, before}) if (holds(d)) return d;
     std::string found;
     if (DIR *dir = opendir(g_paste.c_str())) { // one or two folders down: a folder in a folder is an easy slip
@@ -64,7 +68,7 @@ static std::string find_app(const std::string &name) {
         while (dirent *e = readdir(dir)) if (e->d_name[0] != '.' && subs.size() < 64) subs.push_back(g_paste + "/" + e->d_name);
         closedir(dir);
         for (const std::string &d : subs) if (found.empty() && holds(d)) found = d;
-        for (const std::string &d : subs) if (found.empty() && holds(d + "/PCSA00126")) found = d + "/PCSA00126";
+        for (const std::string &d : subs) if (found.empty() && holds(d + "/PCSF00438")) found = d + "/PCSF00438";
     }
     return found.empty() ? usual : found;
 }
@@ -261,7 +265,7 @@ namespace vt::droid {
 ANativeWindow *window_take(uint32_t, uint32_t &gen) { gen = 1; return nullptr; }
 void window_released(uint32_t) {}
 bool window_visible() { return true; }
-void window_size(int &w, int &h) { w = 1920, h = 1080; }
+void window_size(int &w, int &h) { h = nxp::output_height(), w = h / 9 * 16; }
 int refresh_rate() { return 60; }
 bool pointer(float &, float &) { return false; }
 Pad pad() { const hostin::State s = hostin::poll(); Pad p; p.buttons = s.buttons, p.lx = s.lx, p.ly = s.ly, p.rx = s.rx, p.ry = s.ry, p.active = 4; return p; }
@@ -275,16 +279,16 @@ bool render_banner(const std::vector<uint8_t> &, char, const std::string &, cons
 }
 namespace gvk {
 namespace win {
-bool create(const wchar_t *) { nxp::boot_mark("opening the game's window"); nwindowSetDimensions(nwindowGetDefault(), 1920, 1080); return true; }
+bool create(const wchar_t *) { nxp::boot_mark("opening the game's window"); return true; } // the swapchain sets the size
 void *hwnd() { return nwindowGetDefault(); }
 void pump() {}
-bool take_resized() { return false; }
+bool take_resized() { return nxp::g_out_now && nxp::output_height() != nxp::g_out_now; } // docked or undocked
 bool take_capture() { return false; }
 void mark_resized() {}
 void request_close() { nxp::g_exit = true; }
 void presented() { static bool once = false; if (!once) once = true, nxp::boot_mark("first picture shown"); }
 bool closed() { return nxp::g_exit; }
-bool rect(int &x, int &y, int &w, int &h) { x = y = 0, w = 1920, h = 1080; return true; }
+bool rect(int &x, int &y, int &w, int &h) { x = y = 0, h = nxp::g_out_now = nxp::output_height(), w = h / 9 * 16; return true; }
 bool pointer(float &, float &) { return false; }
 bool focused() { return true; }
 void notify(const std::string &t) { vt::logf("notify: %s", t.c_str()); }
@@ -360,7 +364,7 @@ int main(int, char **) {
     char b[160];
     std::snprintf(b, sizeof b, "applet type %d, heap %zu MB, cores 0x%llx", (int)at, heap >> 20, (unsigned long long)g_cores);
     boot_mark(b);
-    const int opened = screen_open(g, g + "/data/vitart_options.ini", GOW, VERSION "  \xC2\xB7  Hope Goblin");
+    const int opened = screen_open(g, g + "/data/vitart_options.ini", GOW, VERSION "  \xC2\xB7  Pyro1992");
     auto stop = [&](const char *mark, const char *const title[3], const std::string (&text)[3]) {
         boot_mark(mark);
         const int l = opened < 0 ? 0 : screen_language();
@@ -376,22 +380,22 @@ int main(int, char **) {
     }
     struct stat st;
     std::string app = find_app(name);
-    const std::string psarc = app + "/exec/" + name + "_psp2_SCEA.psarc", code = g + "/game.bin";
+    const std::string psarc = app + "/exec/" + name + "_psp2_SCEE.psarc", code = g + "/game.bin";
     const GameFile look = game_file_look(code);
     if (stat(psarc.c_str(), &st) != 0) {
         static const char *const t[3] = {"Put your game on the SD card", "Pon tu juego en la tarjeta SD", "Mets ton jeu sur la carte SD"};
-        return stop("the game is not in gow-game", t, {
-            "Copy your unpacked God of War Collection, the folder PCSA00126, into the folder gow-game of the SD card. This file has to be there:\n\n" + psarc.substr(1),
-            "Copia tu God of War Collection descomprimido, la carpeta PCSA00126, en la carpeta gow-game de la tarjeta SD. Tiene que quedar este archivo:\n\n" + psarc.substr(1),
-            "Copie ton God of War Collection d\xC3\xA9" "compress\xC3\xA9, le dossier PCSA00126, dans le dossier gow-game de la carte SD. Ce fichier doit s'y trouver :\n\n" + psarc.substr(1)});
+        return stop("the game is not in the game folder", t, {
+            "Copy your unpacked God of War Collection, the folder PCSF00438, into the folder switch/gow-nx-sw2/game of the SD card. This file has to be there:\n\n" + psarc.substr(1),
+            "Copia tu God of War Collection descomprimido, la carpeta PCSF00438, en la carpeta switch/gow-nx-sw2/game de la tarjeta SD. Tiene que quedar este archivo:\n\n" + psarc.substr(1),
+            "Copie ton God of War Collection d\xC3\xA9" "compress\xC3\xA9, le dossier PCSF00438, dans le dossier switch/gow-nx-sw2/game de la carte SD. Ce fichier doit s'y trouver :\n\n" + psarc.substr(1)});
     }
     if (!is_psarc(psarc)) {
         static const char *const t[3] = {"This copy of the game is encrypted", "Esta copia del juego est\xC3\xA1 cifrada", "Cette copie du jeu est chiffr\xC3\xA9" "e"};
         const std::string l = "\n\n" + psarc.substr(1);
         return stop("the game's archive is encrypted or damaged", t, {
-            "The game's files are here, but they cannot be read: they are still encrypted, or damaged. Put a decrypted copy of the folder PCSA00126 in their place. This is the file that was checked:" + l,
-            "Los archivos del juego est\xC3\xA1n aqu\xC3\xAD, pero no se pueden leer: siguen cifrados o est\xC3\xA1n da\xC3\xB1" "ados. Pon en su lugar una copia descifrada de la carpeta PCSA00126. Este es el archivo que se revis\xC3\xB3:" + l,
-            "Les fichiers du jeu sont l\xC3\xA0, mais ils sont illisibles : encore chiffr\xC3\xA9s, ou ab\xC3\xAEm\xC3\xA9s. Mets \xC3\xA0 leur place une copie d\xC3\xA9" "chiffr\xC3\xA9" "e du dossier PCSA00126. Voici le fichier v\xC3\xA9rifi\xC3\xA9 :" + l});
+            "The game's files are here, but they cannot be read: they are still encrypted, or damaged. Put a decrypted copy of the folder PCSF00438 in their place. This is the file that was checked:" + l,
+            "Los archivos del juego est\xC3\xA1n aqu\xC3\xAD, pero no se pueden leer: siguen cifrados o est\xC3\xA1n da\xC3\xB1" "ados. Pon en su lugar una copia descifrada de la carpeta PCSF00438. Este es el archivo que se revis\xC3\xB3:" + l,
+            "Les fichiers du jeu sont l\xC3\xA0, mais ils sont illisibles : encore chiffr\xC3\xA9s, ou ab\xC3\xAEm\xC3\xA9s. Mets \xC3\xA0 leur place une copie d\xC3\xA9" "chiffr\xC3\xA9" "e du dossier PCSF00438. Voici le fichier v\xC3\xA9rifi\xC3\xA9 :" + l});
     }
     if (stat((g + "/shaders.pak").c_str(), &st) != 0 || look == GameFile::Missing) {
         static const char *const t[3] = {"Your game files are missing", "Faltan tus archivos del juego", "Il manque tes fichiers du jeu"};
@@ -439,14 +443,23 @@ int main(int, char **) {
     static std::string sa[] = {name, "--app", app, "--data", g + "/data", "--hle-vars", g + "/hlevars.txt", "--log", g + "/log.txt", name, "libc", "libfios2"};
     static std::vector<char *> av;
     for (auto &s : sa) av.push_back(s.data());
-    // the American game has complete French and Spanish texts: the console's language picks them
-    // (a language= line in data/vitart_options.ini decides when it is there: en, es, fr)
+    // the European game has complete texts and voices in each of these: the console's language picks them
+    // (a language= line in data/vitart_options.ini decides when it is there: en, de, fr, es, it, ru)
     {
+        auto choose = [](const char *c) {
+            static const char *const t[][2] = {{"de", "4"}, {"fr", "2"}, {"es", "3"}, {"it", "5"}, {"ru", "8"}};
+            const char *v = "18"; // English (United Kingdom)
+            for (auto &x : t) if (!std::strncmp(c, x[0], 2)) v = x[1];
+            setenv("VITART_SYS_LANG", v, 1), setenv("VITART_LANG", v, 1); // the second one: the trophies
+        };
         bool own = false;
         if (std::FILE *f = std::fopen((g + "/data/vitart_options.ini").c_str(), "r")) {
             char l[256];
             while (std::fgets(l, sizeof l, f))
-                if (!std::strncmp(l, "language=", 9)) own = true, setenv("VITART_SYS_LANG", !std::strncmp(l + 9, "es", 2) ? "3" : !std::strncmp(l + 9, "fr", 2) ? "2" : "1", 1);
+            {
+                if (!std::strncmp(l, "language=", 9) && l[9] >= 'a') own = true, choose(l + 9);
+                if (!std::strncmp(l, "output=", 7)) { const int v = std::atoi(l + 7); g_out_docked = v == 2160 || v == 1440 ? v : 1080; }
+            }
             std::fclose(f);
         }
         u64 lc = 0;
@@ -454,7 +467,7 @@ int main(int, char **) {
             if (R_SUCCEEDED(setGetSystemLanguage(&lc))) {
                 char lang[9] = {};
                 std::memcpy(lang, &lc, 8);
-                setenv("VITART_SYS_LANG", !std::strncmp(lang, "es", 2) ? "3" : !std::strncmp(lang, "fr", 2) ? "2" : "1", 1);
+                choose(lang);
                 std::snprintf(b, sizeof b, "console language %s", lang);
                 boot_mark(b);
             }

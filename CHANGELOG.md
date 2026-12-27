@@ -1,5 +1,14 @@
 # Changes
 
+## European version (based on 1.6)
+- Made for the European game, `PCSF00438`, instead of the American one. Its official German, French, Spanish, Italian, Russian and English texts and voices follow the console's language, or the one chosen in the options.
+- The start screen speaks German too.
+- TV output at 1440p or 4K (experimental) while docked. Before, higher resolutions were always reduced to 1080p.
+- FSR 1.0 upscaling. With 4K output, Auto resolution may go up to 2160 lines.
+- Everything lives in `switch/gow-nx-sw2`, the game included. `gow-game` in the root of the card is still found.
+- `tools/vita_save.py` brings a decrypted PS Vita save over.
+- The check for new versions is gone from the options: it asked about the American version.
+
 ## 1.6
 - The games start every time. With the loading page on screen, the game could stop before its first picture; that page is gone, and the start screen closes before the game opens the GPU.
 - Closing the game, from the HOME Menu or from its own menu, ends it cleanly. The drawing thread was still showing pictures while the program closed, and that ended in an error.

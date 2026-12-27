@@ -35,16 +35,11 @@ the game's threads were working on, and the time spent on files, textures and me
 kaiHEN lets a program use a short list of system calls and ends it on any other, or on reading the virtual timer (`cntvct_el0`). There
 are no crash reports, so `boot.txt` marks each step of the start, and the program always closes through the console's own way out. Memory given to a system service disappears from the program while the call lasts; that is why file reads go through buffers of their own.
 
-## The version check
-
-Off unless the player turns it on. `src/nx_update.cpp` then asks GitHub for `latest.txt` once per start, over HTTPS, on a thread nothing waits for. It
-sends nothing about the console and downloads nothing else. If the program ever ends in the middle of a check, the option turns itself off.
-
 ## Files on the SD card
 
 ```
-gow-game/PCSA00126/                    your game
-switch/GodOfWar1.nro, GodOfWar2.nro
+switch/gow-nx-sw2/GodOfWar1.nro, GodOfWar2.nro
+switch/gow-nx-sw2/game/PCSF00438/      your game
 switch/gow-nx-sw2/gow1/, gow2/         game.bin, shaders.pak, log.txt, boot.txt
 switch/gow-nx-sw2/gowN/data/           saved games, options, trophies
 ```
